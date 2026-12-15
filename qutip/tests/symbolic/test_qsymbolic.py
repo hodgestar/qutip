@@ -177,7 +177,6 @@ class TestQsymbolic:
         assert H is minus_H
 
     # TODO: test __matmul__
-    # TODO: test __add__
     # TODO: test __truediv__
 
     @pytest.mark.parametrize(
