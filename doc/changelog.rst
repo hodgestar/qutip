@@ -6,6 +6,290 @@ Change Log
 
 .. towncrier release notes start
 
+QuTiP 5.4.0
+===========
+beta: 2026-12-09
+full: 2026-12-??
+
+QuTiP 5.4.0 brings new solvers, support for Python 3.15 (minimum is now 3.12), and many bug fixes, performance optimisations and documentation improvements.
+The Universal Lindblad master equation solver is new, and the Dysolve solver is no longer experimental and now supports multiple drives of various forms.
+New guides covers parallelisation, local products and internals.
+This release includes contributions from multiple new contributors!
+
+
+Key features
+------------
+- Add the Universal Lindblad master equation solver, based on the work of `Frederik Nathan and Mark S. Rudner <https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.115109>`_. (#2860)
+- The Dysolve solver, a Schrödinger equation solver for fast-driven systems by `Ross Shillito et al. <https://journals.aps.org/prresearch/abstract/10.1103/PhysRevResearch.3.033266>`_, is no longer experimental.
+  It is much faster and more flexible, and supports multiple drives of various forms. (#2894)
+- Migrate the wrapper around Intel's PARDISO solver to ``pydiso``,
+  which is more stable and supports more options than calling MKL directly with ctypes. (#2992)
+- Add support for Python 3.15. (#3002)
+- Build Pyodide wheels for Python 3.13 and 3.14 and upload them to PyPI. (#3012, Spencer Churchill)
+
+
+Features
+--------
+
+- Add ``QobjEvo`` support to ``expect``. (#2528)
+- Allow QuTiP's integrators to accept a callable derivative instead of only a ``QobjEvo``. (#2916)
+- Add ``compress`` and ``always_include_cte`` keyword arguments to ``QobjEvo.to_list``,
+  making it possible to reliably have the constant term first in the list. (#2921, reported by Polybits)
+- Improve Einsum-style operations on the dimensions of ``Qobj`` in ``qutip.einsum``. (#2926, by Mudit Maheshwari)
+- Add ``StochasticSystem`` to use the stochastic integrators with custom equations. (#2971)
+- Allow ``coefficient * number`` operations. (#3001, reported by Benjamin D'Anjou)
+- Make ``StochasticResult.m_expect`` public; it holds the measurement without the noise. (#3016, reported by Benjamin D'Anjou)
+- Add matrix-form (``LindbladMatrixForm``) support to ``krylovsolve`` via ``options={"matrix_form": True}``. (#3060, by Maximilian MM)
+- Add options to the result plotting functions to choose which operators are plotted and to include various statistics. (#3086)
+- Allow overriding the multiprocessing context through the new ``qutip.settings.mp_context`` property. (#3091)
+- Use ``platformdirs`` for the default data location. Previously saved coefficients are no longer used and can be removed. (#3112)
+
+
+Optimisation
+------------
+- Cython performance related improvement to the codebase (#2996, by Mayank Goel)
+- Speed up ``steadystate`` and other functions that open ``CoreOptions`` contexts by not re-applying options whose value did not change.
+  (#3119, by Michael Chechin, #3127 by dhrub chatterjee)
+- Prevent SciPy ODE integrators from retaining themselves through callback
+  parameters, allowing temporary solvers to be released without waiting for
+  cyclic garbage collection. (#3053, by K Soveet Kumar Prusty)
+
+
+Bug Fixes
+---------
+
+- Fix ``isherm`` on states returned by solvers: do not copy the initial state's
+  Hermiticity flag onto evolved states. Non-Hermitian generators can break
+  Hermiticity, and ``Qobj.isherm`` now reflects the actual output data. (#2940, by Sankalp Thakur)
+- Fixed ``spin_q_function`` returning ``inf``/``nan`` for large spin (j above about 550).
+  The binomial coefficients overflowed a float while the trigonometric powers underflowed,
+  although their product is bounded; the terms are now accumulated in log space. (#2964, Udit Jain)
+- Fix missing import and calculation logic in ``spectrum_correlation_fft``. (#2977, by Syed Fatima tuz Zahra)
+- Fix error when building Windows wheels: enforce activation of the Visual Studio environment so that the MSVC compiler is detected. (#2983)
+- Fixed ``bures_dist`` returning ``nan`` for identical density matrices. (#2993, by Anika Islam)
+- Fixed the LaTeX rendering of numbers in scientific notation, which showed a stray "imes" instead of the multiplication sign. (#3007, by Roshan Ramani)
+- Use a Schur decomposition for dense Floquet propagators to preserve orthonormal modes for degenerate quasienergies. (#3015)
+- Improve eigenvalue-based steady-state solver selection and validate results,
+  raising an error instead of returning an invalid state when the eigensolver fails. (#3059, by Anika Islam, reported by Ziqi CHEN)
+- Improve the filtering of non-negative eigenvalues in ``fidelity``, making it more robust to values close to zero. (#3027)
+- Fix ``tidyup`` always acting in place for dense matrices. (#3028, reported by Nandan920)
+- Fix ``bures_angle`` NaN when comparing a state with itself:
+  clamp fidelity to [-1, 1] before passing to arccos to prevent
+  numerical precision issues causing fidelity to slightly exceed 1.0. (#3030, by coruspus-999)
+- Fix ``rand_dm`` and ``rand_herm`` never returning with ``distribution="eigen"`` when all eigenvalues are equal. (#3049, by G Karthik Koundinya)
+- Normalize the complex trace before symmetrizing inverse-power steady-state
+  iterates, preventing cancellation when the iterate has an imaginary phase. (#3054, by K Soveet Kumar Prusty)
+- Fix ``krylovsolve`` overwriting a user-set ``options["algorithm"]`` with the
+  ``algorithm`` argument. The option now takes precedence. (#3060, by Maximilian MM)
+- Fixed ``MCSolver.StateFeedback`` to accept the documented ``open`` keyword; the signature previously named it ``prop``, which was silently ignored. (#3062, by candavere)
+- Fixed ``kraus_to_choi`` and ``kraus_to_super`` swapping the input and output
+  dimensions for non-square Kraus operators, which gave a superoperator of the
+  wrong shape and ``iscptp == False`` for valid channels. (#3069, by Sanjana Kumari)
+- Fixed ``to_stinespring`` raising a ``ValueError`` for channels whose input and
+  output dimensions differ, such as a qubit-to-qutrit isometry or a partial
+  trace. (#3077, Sanjana Kumari)
+- Fixed ``rcsolve`` failing with a ``TypeError`` because it passed ``e_ops`` positionally to ``mesolve()`` instead of using a keyword argument. (#3092, Dipankar Chettri)
+- Fix possible segfault with empty Dia matrices. (#3093)
+- Fixed ``StochasticSolver.start`` raising an ``UnboundLocalError`` when a ``Wiener`` object was passed as ``seed``. (#3096, Dipankar Chettri)
+- Fixed ``qutip.testing.get_test_generator`` raising a ``NameError`` for full test IDs and returning a different generator from the ``random_generator`` fixture. (#3099, Dipankar Chettri)
+- Fixed ``clebsch`` raising a ``ValueError`` for invalid inputs instead of returning 0. (#3102, Rohan Saxena)
+- Raise a clear ``ValueError`` in ``to_chi`` and ``to_superpauli`` for maps whose input and output dimensions differ. (#3103, Sanjana Kumari)
+- Fix ``expect`` returning a wrong value for a 1x1 ket when the operator and the state use different data layers. (#3109, Swayam)
+- Fixed ``dnorm`` failing with a CVXOPT solver error on macOS (arm64).
+  The Hermiticity constraints of the semidefinite program no longer repeat equations, so the equality constraints are independent. (#3113, by Vanshaj Poonia)
+- Fix ``coherence_function_g1`` normalizing by scalar ``n(0)`` instead of
+  ``sqrt(n(0) * n(tau))`` for non-stationary initial states. (#3115, by Rohan Dedhia)
+- Fixed ``logarithmic_negativity`` giving wrong results for any ``g`` other than the default ``sqrt(2)``.
+  Only the covariance blocks were rescaled by ``g**2 / 2`` while ``det(V)`` used the unscaled matrix; the whole matrix is now rescaled first. (#3116, Varunika Rai)
+- Apply the ``frame_width`` setting to both halves of the Bloch sphere wireframe. (#3118, by Raid Waleed)
+- Fixed a ``ZeroDivisionError`` in ``qutip.simdiag()`` when commuting Hermitian operators have a zero product (such as orthogonal projectors). (#3128, by Rohan Dedhia)
+- Fix transpose bug in Bloch-Redfield tensor builders for complex coupling operators. (#3126, by dhrub chatterjee)
+- Fix Bloch sphere being displayed twice in Jupyter notebooks with matplotlib >= 3.9 and IPython >= 8.24. (#3132, by Harsh Raj)
+- Fix the resource tracker check in ``mpi_pmap``, which raised a ``TypeError`` whenever loky had been imported. (#3138, by Rahul Adya)
+- Fixed time-dependent ``np.einsum`` perturbation-axis indexing in ``Dysolve._get_subprop`` for higher Dyson orders (`n >= 2`). (#3140, by Rohan Dedhia)
+
+
+Removals
+--------
+
+- Raise the minimum supported SciPy version to 1.13, and the minimum NumPy version to 1.23.2.
+  Removes dead version-based branching for lower SciPy versions. (#2951)
+- Remove the mistakenly exposed ``cutoff`` parameter from ``qfunc`` and ``Qfunc``.
+  These functions are now stable for even larger states. (#2968)
+- Remove support for building QuTiP with Cython 0.29.x. (#2978)
+- Drop support for Python 3.11. The minimum required version is 3.12. (#3002)
+- The test suite is no longer shipped with QuTiP and ``qutip.tests`` has been removed. (#3108)
+
+
+New documentation
+-----------------
+
+- Add integrator developer documentation (#2916)
+- Add Stochastic Integrator internal documentation (#2971)
+- Add a section about stochastic integration methods in the guide. (#3011)
+- Add a guide to working on an issue, including responsible use of AI tools. (#3074, by Boxi Li)
+- Add a centralised guide on parallelisation in QuTiP, covering ways to run computations concurrently, with examples, practical tips and common pitfalls.
+  It also describes the updated multiprocessing context policy and how to adapt existing parallelisation workflows when using QuTiP >= 5.4 with Python >= 3.15. (#3091)
+- Add a guide on applying small operators to a larger state. (#3094)
+
+
+Documentation improvements
+--------------------------
+
+- Fix a typo in the ``plot_energy_levels`` docstring: the argument is ``h_labels``, not ``h_lables``. (#2969, by Anton Karpov)
+- Fix 17 docstrings that name a parameter the signature does not have. (#2988, by Anton Karpov)
+- Update installation instructions in the documentation. (#2994, by Mayank Goel)
+- Fix four cross-references that named modules removed or renamed in v5 (``qutip.operators.sigmaz``, ``qutip.propagator.propagator``, ``qutip.stochastic.smesolve``, and the misspelled ``qutip.core.data.csr.zeroes``), and four dead documentation links. (#2997, by Roshan Ramani)
+- Fix Bloch-Redfield heading. (#3018)
+- Restore the channel contraction tutorial link in the tensor guide, pointing to the QuTiP 5 notebook. (#3019, by Vrinda R J)
+- Update the minimum matplotlib and cvxpy versions in the installation documentation. (#3036, by Gopi Krish)
+- Fix broken links, code blocks and commands in the installation and contributing guides. (#3046, by Nidhi Rakesh)
+- Fix the Monte Carlo guide trajectory-count example by defining the collapse and expectation operator lists and correcting the solver call syntax. (#3056, by Bharadwaj B Chand)
+- Apply sphinx-lint and normalize headers. (#3057)
+- Document that QuTiP's quantum solvers work in units where ``hbar = 1``. (#3070, by varunika rai)
+- Fix the ``state0`` parameter name in the ``StochasticSolver.start`` docstring. (#3072, by Lim Jooyoung)
+- Fix a ``NameError`` in the ``spectrum_ex1.py`` guide script, which called the undefined ``plt.show()`` instead of ``pyplot.show()``. (#3080, by Dipankar Chettri)
+- Fix a ``TypeError`` in three ``mesolve`` documentation examples, which still passed ``e_ops`` as a positional argument. (#3085, by Dipankar Chettri)
+- Fix the ``measurement`` docstring of ``StochasticResult``, which was not a raw string, so its LaTeX raised a ``SyntaxWarning`` and rendered incorrectly. (#3089, Dipankar Chettri)
+- Add class docstrings to ``StochasticResult`` and ``StochasticTrajResult``, and limit their API documentation to user-facing members. (#3098, by Dipankar Chettri)
+- Add a class docstring to ``HEOMResult``, and fix the HEOM documentation that used the obsolete ``ado_return`` option and ``ado_init`` argument. (#3105, by Dipankar Chettri)
+- Update the documentation-build README to use Python 3.13 for the pinned documentation environment. (#3123, by shresth goel)
+
+
+Miscellaneous
+-------------
+
+- Switch from setuptools to meson for the build. (#2958, by Mayank Goel)
+- Add a test checking the correctness of the ``isherm`` attribute when the state is a propagator. (#2987)
+- Add seeds to mathematical tests.
+  Add reusable test classes to ``qutip.testing``. (#3000)
+- Add a PR close message template. (#3041)
+- Redefine the multiprocessing context management policy: the previous default contexts is kept for Python <= 3.14,
+  while the application's default context is used for Python >= 3.15, with the possibility to override it. (#3091)
+
+
+QuTiP 5.3.1 (2026-08-04)
+========================
+
+Features
+--------
+
+- Optimize "rouchon" method for stochastic solvers (#2936, by Eric Giguère (Ericgig))
+- `Qobj.data_as` now accepts "csr_array" and "dia_array", returning modern SciPy sparse arrays alongside the existing matrix formats. (#2938, by Veronika Kurth (veronikakurth))
+
+Bug Fixes
+---------
+
+- Use normalized mixed-state weights for trajectory allocation in ``mcsolve`` so that unnormalized density matrices correctly allocate the requested number of trajectories while preserving the original state trace. (#2927, by Rahul Shastri (RahulShastri003))
+- Cache ``_ishp``, ``_iscp``, ``_istp`` and ``_iscptp`` on ``Qobj``, and
+  invalidate all affected caches when ``dims``, ``superrep`` or ``data`` are
+  mutated. Fixes stale-cache bug where accessing ``type`` before reassigning
+  ``dims``/``superrep`` would cause subsequent calls to return incorrect results. (#2886, by Alexis Le Gall/(QubitGoblin31)
+- Fix `to_choi` and `to_chi` raising `AttributeError` instead of `TypeError` for unsupported Qobj types, caused by formatting a nonexistent `Qobj.choi` attribute in the error message. (#2930, by Mike German (steps-re))
+- Fix a batch of small correctness bugs: `Qobj.logm` now reports "logm" in its non-square error, `HEOMResult.final_ado_state` returns the ADO state instead of the density matrix, `qdiags` no longer marks sub-unit-modulus diagonals as unitary, `qzero`/`qzero_like` no longer mark non-square operators as Hermitian, and the scipy lsoda excess-work message has a missing space restored. (#2931, by Mike German (steps-re))
+- Increase qfunc validity range to show coherent(alpha>=13) properly (#2937, by Eric Giguère (EricGig), reported by Dong-Sheng Liu (DS-Liu) in #2932)
+- Accessing `HEOMResult.final_ado_state` no longer raises an `AttributeError` when `store_ados` is not set; the attribute is now always initialized and returns `None` when ADOs were not stored. (#2933, by Mike German (steps-re))
+- Fix typehint for tensor() function when passing iterables like list, tuples etc. (#2949, by Mayank Goel (Mayank447))
+- Fix an integer overflow in ``qutip.piqs.energy_degeneracy`` and ``qutip.piqs.state_degeneracy``. Degeneracies larger than ``int64`` are now returned as ``float`` so that arrays built from them keep a numeric (``float64``) dtype instead of falling back to ``object``, which SciPy does not support (e.g. ``piqs.block_matrix(80, elements="degeneracy")`` no longer raises). (#2948, by Udit Jain (uditjainstjis))
+- Fixed `clebsch` silently returning wrong values (and later `nan` or raising) for large angular momenta, caused by negative exponents turning the exact integer factorial products into underflowing floats. (#2954, by Udit Jain (uditjainstjis))
+- Restore unintentionally dropped support of tuples for specifying outer dimensions. List stays a prefer data structure for this, but tuples are allowed. (#2955, by Veronika Kurth (veronikakurth))
+
+
+Documentation
+-------------
+
+- Document how `tensor_contract` indices map to flattened `Qobj.dims` entries. (#2920, by Jeonghoon Lee (jeonghoon-ad))
+- Refine the PR template and the contribution guideline to request filling out the AI tools usage disclosure also for cases when no AI tools were used. (#2943, by Veronika Kurth (veronikakurth))
+- Minor typo correction in `direct_sum_sparse`'s docstring explaining the list/tuple syntax for dimensions. (#2947, by Paul Menczel (pmenczel)
+
+
+Miscellaneous
+-------------
+
+- Added dependabot to update github actions (#2906, by Mayank Goel (Mayank447))
+- Tightens the absolute tolerance of ``sesolve`` by one order of magnitude in order to make Floquet solver tests with randomized inputs more robust. (#2913, by Veronika Kurth (veronikakurth))
+- Adds a temporary link to the user survey to the nagivation sidebar. (#2917, by Veronika Kurth (veronikakurth))
+- Ensures output of `block_diag` function in ``qutip/piqs/piqs.py`` and ``qutip/tests/piqs/test_piqs.py`` stays of type ``scipy.sparse.spmatrix`` in order to prevent pre-mature switch to ``scipy.sparse.sparray`` output before the migration to ``sparray`` is complete in qutip. (#2925, by Veronika Kurth (veronikakurth))
+- Migrates QuTiP's data layer from ``scipy.sparse.*_matrix`` types to ``scipy.sparse.*_array`` types _internally_ while keeping user-facing behavior (via `Qobj.data_as` and `extract` functions) backward compatible. Adds a forward-compatibility guard so QuTiP won't break when SciPy fully removes the legacy matrix classes. (#2938, by Veronika Kurth (veronikakurth))
+
+
+QuTiP 5.3.0 (2026-05-22)
+========================
+
+Features
+--------
+
+
+**Solvers improvements**
+
+- Introduces a matrix-form solver that leverages matrix-matrix products for better memory efficiency. It can be used by passing ``options={"matrix_form": True}`` to ``mesolve`` or ``MESolver``. (#2811, by Ashley Milsted)
+- Allow the matrix-form ``mesolve`` (``options={"matrix_form": True}``) to evolve non-Hermitian initial states such as transition matrices ``|i><j|``. (#2898, by Ashley Milsted)
+- Enables Krylov subspace method for density matrices in closed and open (Lindblad-like) systems. Adds Arnoldi and fully-reorthogonalized Lanczos to algorithms for Krylov basis construction. (#2725, by Maximilian MM)
+- Uses the ``mean_abs_nonzero`` function from qutip/core/data/mean.pyx module in the direct method of the steady state solver. The function is overloaded for different data layer types (Dense, CSR, and Dia) and hence enables replacing if-else conditional with one function call. (#2824, Veronika Kurth)
+- Adds ``plot_expect()`` to ``Result`` and ``MultiTrajResult``, and ``plot_photocurrent()`` to ``McResult``, for visualising solver output directly from result objects. Based on initial work by @famous111 in PR #2724. (#2837, by Chinmay-Tangal)
+
+**Matrix operations**
+
+- Adds ``local_matmul``: applying a smaller operator on a state on an extended Hilbert space. (#2743)
+- Support for direct sums: create direct sum objects using ``qt.direct_sum``, extract blocks with ``qt.direct_component``, and overwrite blocks with ``qt.set_direct_component``. Added new ``qt.dimensions.SumSpace`` to describe dimensions of direct sum objects. (#2785)
+- Adds operator overloading for functions ``mean_nonzero`` and ``mean_abs_nonzero`` (mean of absolute values) for complex matrices (qutip.data.Dia, qutip.data.CSR, qutip.data.Dense). (#2817, by Veronika Kurth)
+
+**Superoperators improvements**
+
+- Adds the commutator and anticommutator for superoperators. (#2861, by Mudit Maheshwari)
+- Adds support for constructing superoperators to/from Pauli using to_superpauli() and from_superpauli() (#2835, by Mudit Maheshwari)
+
+**Other improvements**
+
+- Adds ``propagator_piecewise`` function and ``piecewise_t`` parameter to ``propagator`` for efficient computation of propagators for piecewise constant Hamiltonians and Liouvillians. This optimization uses direct matrix exponentiation on each constant interval instead of numerical ODE integration, providing significant speedup for systems with discontinuous time-dependence. (#2774, by Rafael Haenel)
+- Adds adjoint (dag) in-place matmul for QobjEvo and optimize matmul ops on Apple Silicon. (#2802, Ashley Milsted)
+- Adds ``max_t_plus_tau`` and map parameters to ``correlation_3op``, ``correlation_3op_2t``, and ``correlation_2op_2t`` for improved performance. Solves #2315 (#2831, by Chinmay-Tangal).
+- Adds the offset parameter to the wigner function and other visualization functions. (#2839, by Mudit Maheshwari)
+- Adds ``Qobj.full_tensor()`` to return a dense ndarray reshaped according to the quantum object's tensor dimensions. (#2841, by K Soveet Kumar Prusty)
+- Adds ``**kwargs`` to arguments of: ``add_state``, ``add_vector``, ``add_points`` to pass to underlying matplotlib function (#2847, by Mudit Maheshwari)
+- Adds ubuntu-24-arm64, windows-11-arm64 to wheels build target (#2855, by Mayank Goel)
+
+Bug Fixes
+---------
+
+- Fixes color ordering for single points in Bloch sphere. Previously, when plotting a single point on a Bloch sphere via ``Bloch.add_points(colors=...)`` or by modifying ``Bloch.point_color``, the color list could become mismatched with the point order after internal sorting. This fix ensures colors are reordered correctly, eliminating miscoloring. Fixes #2681 (#2754, by QiLin Xue)
+- Fixes missing binding of docstrings of ``tensor_swap`` and ``expand_operator`` into APIdoc (#2775, by Clemens Possel)
+- Enables performing computations on sparse matrices of high dimensionalities in the "direct" method of the steady-state solver without running into out-of-memory allocation problems. Fixes issue #2747. (#2803, by Veronika Kurth)
+- Fixes scipy.linalg.LinAlgWarning: Matrix is singular when calculating the fidelity of pure state denisty matrix. (#2822, by Tim Liao)
+- Fixes UnboundLocalError in ``plot_spin_distribution`` and improved function by changing cmap implementation and adding kwargs. (#2834, by Mudit Maheshwarih)
+- Fixes bug in ``Propagator`` used for negative times. (#2858)
+- Fixes overflow error occuring in krylovsolve when calculating large krylov dimensions (#2885, by Maximilian MM)
+
+Documentation
+-------------
+
+- Clarifies the x and y axis order for the arrays returned by the phase-space functions wigner, ``spin_wigner``, ``qfunc`` and ``spin_q_function``. Fixes #1532. (#2830, by harsshg31085)
+- Adds user-guide documentation for solver progress bar options, including available values and ``progress_kwargs`` usage. (#2846, by DeconBear)
+- Adds the sphinx-copybutton extension. This shows a copy button towards the right corner for codeblocks in the documentation. (#2851, by Mayank Goel)
+- Aligns the Read the Docs build with the shared pip-based documentation requirements and remove the stale RTD-specific environment file. (#2866, by Asish Kumar)
+- Migrates Jake Lishman development documentation (#2867)
+
+Deprecations
+------------
+- Removes support for Python 3.10 (#2875)
+- Updates ``Qobj.__matmul__`` to throw deprecation warning for Qobj @ numpy.array operation (#2829, by Mudit Maheshwari)
+- Renames ``steadystate_floquet`` to ``steadystate_fourier``. The old name is deprecated and will be removed in a future release. (#2823, by Chinmay-Tangal)
+- Removes support for position entry of options, e_ops and args. (#2870)
+- Removes passing solver options as kwargs instead of in options dict. (#2870)
+- Removes deprecated Environment approximation methods. (#2870)
+- Adds deprecation warning for dict coefficient format. (#2889)
+
+Miscellaneous
+-------------
+
+- Adds type annotations to ``core.qobj._require_equal_type`` to ensure proper typing for ``Qobj.__add__`` and ``Qobj.__sub__``. (#2848, by JacobHast)
+- Adds fallback for missing mpmath module for OhmicEnvironment (#2859)
+- Adds GitHub Sponsors button. (#2869)
+- Updates manylinux-x86_64-image from manylinux2014 to manylinux_2_28. Update build-frontend to build from pip. This allows to use custom build frontends like uv in the future. Update wheel number from 20 to 24 while deploying. (#2883, by Mayank Goel)
+- Adds AI Tool Usage Policy (#2891, by Mayank Goel)
+- Remove outdated code (#2899, by Mayank Goel)
+
+
 QuTiP 5.2.3 (2026-01-21)
 ========================
 
@@ -408,39 +692,39 @@ functions as part of Google Summer of Code project.
 We have also had many other contributors, whose specific contributions are
 detailed below:
 
-- Pieter Eendebak (updated the required SciPy to 1.5+, `#1982 <https://github.com/qutip/qutip/pull/1982>`).
-- Pieter Eendebak (reduced import times by setting logger names, `#1981 <https://github.com/qutip/qutip/pull/1981>`)
-- Pieter Eendebak (Allow scipy 1.12 to be used with qutip, `#2354 <https://github.com/qutip/qutip/pull/2354>`)
-- Xavier Sproken (included C header files in the source distribution, `#1971 <https://github.com/qutip/qutip/pull/1971>`)
-- Christian Staufenbiel (added support for multiple collapse operators to the Floquet solver, `#1962 <https://github.com/qutip/qutip/pull/1962>`)
-- Christian Staufenbiel (fixed the basis used in the Floquet Master Equation solver, `#1952 <https://github.com/qutip/qutip/pull/1952>`)
-- Christian Staufenbiel (allowed the ``bloch_redfield_tensor`` function to accept strings and callables for `a_ops`, `#1951 <https://github.com/qutip/qutip/pull/1951>`)
-- Christian Staufenbiel (Add a guide on Superoperators, Pauli Basis and Channel Contraction, `#1984 <https://github.com/qutip/qutip/pull/1984>`)
-- Henrique Silvéro (allowed ``qutip_qip`` to be imported as ``qutip.qip``, `#1920 <https://github.com/qutip/qutip/pull/1920>`)
-- Florian Hopfmueller (added a vastly improved implementations of ``process_fidelity`` and ``average_gate_fidelity``, `#1712 <https://github.com/qutip/qutip/pull/1712>`, `#1748 <https://github.com/qutip/qutip/pull/1748>`, `#1788 <https://github.com/qutip/qutip/pull/1788>`)
-- Felipe Bivort Haiek (fixed inaccuracy in docstring of the dense implementation of negation, `#1608 <https://github.com/qutip/qutip/pull/1608/>`)
-- Rajath Shetty (added support for specifying colors for individual points, vectors and states display by `qutip.Bloch`, `#1335 <https://github.com/qutip/qutip/pull/1335>`)
-- Rochisha Agarwal (Add dtype to printed ouput of qobj, `#2352 <https://github.com/qutip/qutip/pull/2352>`)
-- Kosuke Mizuno (Add arguments of plot_wigner() and plot_wigner_fock_distribution() to specify parameters for wigner(), `#2057 <https://github.com/qutip/qutip/pull/2057>`)
-- Matt Ord (Only pre-compute density matrices if keep_runs_results is False, `#2303 <https://github.com/qutip/qutip/pull/2303>`)
-- Daniel Moreno Galán (Add the possibility to customize point colors as in V4 and fix point plot behavior for 'l' style, `#2303 <https://github.com/qutip/qutip/pull/2303>`)
-- Sola85 (Fixed simdiag not returning orthonormal eigenvectors, `#2269 <https://github.com/qutip/qutip/pull/2269>`)
-- Edward Thomas (Fix LaTeX display of Qobj state in Jupyter cell outputs, `#2272 <https://github.com/qutip/qutip/pull/2272>`)
-- Bogdan Reznychenko (Rework `kraus_to_choi` making it faster, `#2284 <https://github.com/qutip/qutip/pull/2284>`)
-- gabbence95 (Fix typos in `expect` documentation, `#2331 <https://github.com/qutip/qutip/pull/2331>`)
-- lklivingstone (Added __repr__ to QobjEvo, `#2111 <https://github.com/qutip/qutip/pull/2111>`)
-- Yuji Tamakoshi (Improve print(qutip.settings) by make it shorter, `#2113 <https://github.com/qutip/qutip/pull/2113>`)
-- khnikhil (Added fermionic annihilation and creation operators, `#2166 <https://github.com/qutip/qutip/pull/2166>`)
-- Daniel Weiss (Improved sampling algorithm for mcsolve, `#2218 <https://github.com/qutip/qutip/pull/2218>`)
-- SJUW (Increase missing colorbar padding for matrix_histogram_complex() from 0 to 0.05, `#2181 <https://github.com/qutip/qutip/pull/2181>`)
-- Valan Baptist Mathuranayagam (Changed qutip-notebooks to qutip-tutorials and fixed the typo in the link redirecting to the changelog section in the PR template, `#2107 <https://github.com/qutip/qutip/pull/2107>`)
-- Gerardo Jose Suarez (Added information on sec_cutoff to the documentation, `#2136 <https://github.com/qutip/qutip/pull/2136>`)
-- Cristian Emiliano Godinez Ramirez (Added inherited members to API doc of MESolver, SMESolver, SSESolver, NonMarkovianMCSolver, `#2167 <https://github.com/qutip/qutip/pull/2167>`)
-- Andrey Rakhubovsky (Corrected grammar in Bloch-Redfield master equation documentation, `#2174 <https://github.com/qutip/qutip/pull/2174>`)
-- Rushiraj Gadhvi (qutip.ipynbtools.version_table() can now be called without Cython installed, `#2110 <https://github.com/qutip/qutip/pull/2110>`)
-- Harsh Khilawala (Moved HTMLProgressBar from qutip/ipynbtools.py to qutip/ui/progressbar.py, `#2112 <https://github.com/qutip/qutip/pull/2112>`)
-- Avatar Srinidhi P V (Added new argument bc_type to take boundary conditions when creating QobjEvo, `#2114 <https://github.com/qutip/qutip/pull/2114>`)
-- Andrey Rakhubovsky (Fix types in docstring of projection(), `#2363 <https://github.com/qutip/qutip/pull/2363>`)
+- Pieter Eendebak (updated the required SciPy to 1.5+, `#1982 <https://github.com/qutip/qutip/pull/1982>`_).
+- Pieter Eendebak (reduced import times by setting logger names, `#1981 <https://github.com/qutip/qutip/pull/1981>`_)
+- Pieter Eendebak (Allow scipy 1.12 to be used with qutip, `#2354 <https://github.com/qutip/qutip/pull/2354>`_)
+- Xavier Sproken (included C header files in the source distribution, `#1971 <https://github.com/qutip/qutip/pull/1971>`_)
+- Christian Staufenbiel (added support for multiple collapse operators to the Floquet solver, `#1962 <https://github.com/qutip/qutip/pull/1962>`_)
+- Christian Staufenbiel (fixed the basis used in the Floquet Master Equation solver, `#1952 <https://github.com/qutip/qutip/pull/1952>`_)
+- Christian Staufenbiel (allowed the ``bloch_redfield_tensor`` function to accept strings and callables for `a_ops`, `#1951 <https://github.com/qutip/qutip/pull/1951>`_)
+- Christian Staufenbiel (Add a guide on Superoperators, Pauli Basis and Channel Contraction, `#1984 <https://github.com/qutip/qutip/pull/1984>`_)
+- Henrique Silvéro (allowed ``qutip_qip`` to be imported as ``qutip.qip``, `#1920 <https://github.com/qutip/qutip/pull/1920>`_)
+- Florian Hopfmueller (added a vastly improved implementations of ``process_fidelity`` and ``average_gate_fidelity``, `#1712 <https://github.com/qutip/qutip/pull/1712>`_, `#1748 <https://github.com/qutip/qutip/pull/1748>`_, `#1788 <https://github.com/qutip/qutip/pull/1788>`_)
+- Felipe Bivort Haiek (fixed inaccuracy in docstring of the dense implementation of negation, `#1608 <https://github.com/qutip/qutip/pull/1608/>`_)
+- Rajath Shetty (added support for specifying colors for individual points, vectors and states display by `qutip.Bloch`, `#1335 <https://github.com/qutip/qutip/pull/1335>`_)
+- Rochisha Agarwal (Add dtype to printed ouput of qobj, `#2352 <https://github.com/qutip/qutip/pull/2352>`_)
+- Kosuke Mizuno (Add arguments of plot_wigner() and plot_wigner_fock_distribution() to specify parameters for wigner(), `#2057 <https://github.com/qutip/qutip/pull/2057>`_)
+- Matt Ord (Only pre-compute density matrices if keep_runs_results is False, `#2303 <https://github.com/qutip/qutip/pull/2303>`_)
+- Daniel Moreno Galán (Add the possibility to customize point colors as in V4 and fix point plot behavior for 'l' style, `#2303 <https://github.com/qutip/qutip/pull/2303>`_)
+- Sola85 (Fixed simdiag not returning orthonormal eigenvectors, `#2269 <https://github.com/qutip/qutip/pull/2269>`_)
+- Edward Thomas (Fix LaTeX display of Qobj state in Jupyter cell outputs, `#2272 <https://github.com/qutip/qutip/pull/2272>`_)
+- Bogdan Reznychenko (Rework `kraus_to_choi` making it faster, `#2284 <https://github.com/qutip/qutip/pull/2284>`_)
+- gabbence95 (Fix typos in `expect` documentation, `#2331 <https://github.com/qutip/qutip/pull/2331>`_)
+- lklivingstone (Added __repr__ to QobjEvo, `#2111 <https://github.com/qutip/qutip/pull/2111>`_)
+- Yuji Tamakoshi (Improve print(qutip.settings) by make it shorter, `#2113 <https://github.com/qutip/qutip/pull/2113>`_)
+- khnikhil (Added fermionic annihilation and creation operators, `#2166 <https://github.com/qutip/qutip/pull/2166>`_)
+- Daniel Weiss (Improved sampling algorithm for mcsolve, `#2218 <https://github.com/qutip/qutip/pull/2218>`_)
+- SJUW (Increase missing colorbar padding for matrix_histogram_complex() from 0 to 0.05, `#2181 <https://github.com/qutip/qutip/pull/2181>`_)
+- Valan Baptist Mathuranayagam (Changed qutip-notebooks to qutip-tutorials and fixed the typo in the link redirecting to the changelog section in the PR template, `#2107 <https://github.com/qutip/qutip/pull/2107>`_)
+- Gerardo Jose Suarez (Added information on sec_cutoff to the documentation, `#2136 <https://github.com/qutip/qutip/pull/2136>`_)
+- Cristian Emiliano Godinez Ramirez (Added inherited members to API doc of MESolver, SMESolver, SSESolver, NonMarkovianMCSolver, `#2167 <https://github.com/qutip/qutip/pull/2167>`_)
+- Andrey Rakhubovsky (Corrected grammar in Bloch-Redfield master equation documentation, `#2174 <https://github.com/qutip/qutip/pull/2174>`_)
+- Rushiraj Gadhvi (qutip.ipynbtools.version_table() can now be called without Cython installed, `#2110 <https://github.com/qutip/qutip/pull/2110>`_)
+- Harsh Khilawala (Moved HTMLProgressBar from qutip/ipynbtools.py to qutip/ui/progressbar.py, `#2112 <https://github.com/qutip/qutip/pull/2112>`_)
+- Avatar Srinidhi P V (Added new argument bc_type to take boundary conditions when creating QobjEvo, `#2114 <https://github.com/qutip/qutip/pull/2114>`_)
+- Andrey Rakhubovsky (Fix types in docstring of projection(), `#2363 <https://github.com/qutip/qutip/pull/2363>`_)
 
 
 Qobj changes
@@ -973,16 +1257,16 @@ significantly to test the data layer API:
 We have also had many other contributors, whose specific contributions are
 detailed below:
 
-- Pieter Eendebak (updated the required SciPy to 1.4+, `#1982 <https://github.com/qutip/qutip/pull/1982>`).
-- Pieter Eendebak (reduced import times by setting logger names, `#1981 <https://github.com/qutip/qutip/pull/1981>`)
-- Xavier Sproken (included C header files in the source distribution, `#1971 <https://github.com/qutip/qutip/pull/1971>`)
-- Christian Staufenbiel (added support for multiple collapse operators to the Floquet solver, `#1962 <https://github.com/qutip/qutip/pull/1962>`)
-- Christian Staufenbiel (fixed the basis used in the Floquet Master Equation solver, `#1952 <https://github.com/qutip/qutip/pull/1952>`)
-- Christian Staufenbiel (allowed the ``bloch_redfield_tensor`` function to accept strings and callables for `a_ops`, `#1951 <https://github.com/qutip/qutip/pull/1951>`)
-- Henrique Silvéro (allowed ``qutip_qip`` to be imported as ``qutip.qip``, `#1920 <https://github.com/qutip/qutip/pull/1920>`)
-- Florian Hopfmueller (added a vastly improved implementations of ``process_fidelity`` and ``average_gate_fidelity``, `#1712 <https://github.com/qutip/qutip/pull/1712>`, `#1748 <https://github.com/qutip/qutip/pull/1748>`, `#1788 <https://github.com/qutip/qutip/pull/1788>`)
-- Felipe Bivort Haiek (fixed inaccuracy in docstring of the dense implementation of negation, `#1608 <https://github.com/qutip/qutip/pull/1608/>`)
-- Rajath Shetty (added support for specifying colors for individual points, vectors and states display by `qutip.Bloch`, `#1335 <https://github.com/qutip/qutip/pull/1335>`)
+- Pieter Eendebak (updated the required SciPy to 1.4+, `#1982 <https://github.com/qutip/qutip/pull/1982>`_).
+- Pieter Eendebak (reduced import times by setting logger names, `#1981 <https://github.com/qutip/qutip/pull/1981>`_)
+- Xavier Sproken (included C header files in the source distribution, `#1971 <https://github.com/qutip/qutip/pull/1971>`_)
+- Christian Staufenbiel (added support for multiple collapse operators to the Floquet solver, `#1962 <https://github.com/qutip/qutip/pull/1962>`_)
+- Christian Staufenbiel (fixed the basis used in the Floquet Master Equation solver, `#1952 <https://github.com/qutip/qutip/pull/1952>`_)
+- Christian Staufenbiel (allowed the ``bloch_redfield_tensor`` function to accept strings and callables for `a_ops`, `#1951 <https://github.com/qutip/qutip/pull/1951>`_)
+- Henrique Silvéro (allowed ``qutip_qip`` to be imported as ``qutip.qip``, `#1920 <https://github.com/qutip/qutip/pull/1920>`_)
+- Florian Hopfmueller (added a vastly improved implementations of ``process_fidelity`` and ``average_gate_fidelity``, `#1712 <https://github.com/qutip/qutip/pull/1712>`_, `#1748 <https://github.com/qutip/qutip/pull/1748>`_, `#1788 <https://github.com/qutip/qutip/pull/1788>`_)
+- Felipe Bivort Haiek (fixed inaccuracy in docstring of the dense implementation of negation, `#1608 <https://github.com/qutip/qutip/pull/1608/>`_)
+- Rajath Shetty (added support for specifying colors for individual points, vectors and states display by `qutip.Bloch`, `#1335 <https://github.com/qutip/qutip/pull/1335>`_)
 
 Qobj changes
 ------------

@@ -1,20 +1,18 @@
 [build-system]
+build-backend = 'mesonpy'
 requires = [
-    "setuptools>=77.0.3",
-    "packaging",
-    "wheel",
-    "cython>=0.29.20",
-    "numpy>=2.0.0",
-    "scipy>=1.9",
+    "meson-python>=0.17",
+    "cython>=3.0.0",
+    "numpy>=2.0",
+    "scipy>=1.13",
 ]
-build-backend = "setuptools.build_meta"
 
 [project]
 name = "qutip"
 dynamic = ["version"]
 description = "QuTiP: The Quantum Toolbox in Python"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 license = "BSD-3-Clause"
 keywords = ["quantum", "physics", "dynamics"]
 authors = [
@@ -43,9 +41,10 @@ classifiers = [
     "Operating System :: Unix",
     "Operating System :: Microsoft :: Windows",
 ]
+# While updating the dependencies also update installation.rst
 dependencies = [
-    "numpy>=1.22",
-    "scipy>=1.9,!=1.16.0,!=1.17.0",
+    "numpy>=1.26.0",
+    "scipy>=1.13,!=1.16.0,!=1.17.0",
     "packaging",
 ]
 
@@ -58,30 +57,45 @@ Documentation = "https://qutip.readthedocs.io/en/stable/"
 Funding = "https://github.com/sponsors/qutip"
 
 [project.optional-dependencies]
-graphics = ["matplotlib>=3.5"]
-runtime_compilation = ["cython>=0.29.20", "filelock", "setuptools"]
-semidefinite = ["cvxpy>=1.0", "cvxopt"]
-tests = ["pytest>=5.2", "pytest-rerunfailures"]
-ipython = ["ipython"]
-extras = [
-  "loky; python_version>='3.11'",
-  "loky!=3.5.0; python_version<='3.10'",
-  "tqdm",
-  "mpmath",
+graphics = ["matplotlib>=3.9"]
+runtime_compilation = [
+  "cython>=0.29.37", "filelock", "setuptools", "platformdirs"
 ]
+semidefinite = ["cvxpy>=1.4", "cvxopt"]
+ipython = ["ipython"]
+extras = ["loky", "tqdm", "mpmath"]
 mpi = ["mpi4py"]
+mkl = ["pydiso>=0.3.1"]
 full = [
-  "qutip[graphics,runtime_compilation,semidefinite,tests,ipython,extras]",
+  "qutip[graphics,runtime_compilation,semidefinite,ipython,extras,mkl]",
 ]
 
-[tool.setuptools]
-packages = { find = { include = ["qutip*"] } }
+[dependency-groups]
+tests = ["pytest>=7.2", "pytest-rerunfailures"]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: Mark a test as taking a long time to run, and so can be skipped with `pytest -m \"not slow\"`.",
+    "repeat(n): Repeat the given test 'n' times.",
+    "requires_cython: Mark that the given test requires Cython to be installed.  Such tests will be skipped if Cython is not available.",
+    "requires_multiprocessing: Mark that the given test needs multiprocessing.  Such tests will be skipped on platforms that do not support multiprocessing (currently just emscripten).",
+    "mpi: Use mpi4py",
+]
+
+[tool.meson-python.args]
+# Force activation of the Visual Studio environment on Windows (ignored on other platforms);
+# Otherwise, meson would pick the first C++ compiler on PATH, which is often Strawberry Perl's MinGW g++, but MSVC is expected by qutip.
+# This setting will be used for both wheels and source builds.
+setup = ["--vsenv"]
 
 [tool.cibuildwheel]
 manylinux-x86_64-image = "manylinux_2_28"
 build-frontend = "build"
 
 [tool.towncrier]
+package_dir = "src"
 directory = "doc/changes"
 filename = "doc/changelog.rst"
 name = "QuTiP"
@@ -110,3 +124,41 @@ showcontent = true
 directory = "misc"
 name = "Miscellaneous"
 showcontent = true
+
+[[tool.towncrier.type]]
+directory = "meta"
+name = "Project Meta"
+showcontent = false
+[[tool.towncrier.type]]
+directory = "test"
+name = "Tests"
+showcontent = false
+[[tool.towncrier.type]]
+directory = "patch"
+name = "Patch"
+showcontent = false
+[[tool.towncrier.type]]
+directory = "chore"
+name = "Other Tasks"
+showcontent = false
+
+[tool.coverage.run]
+source = ["qutip"]
+parallel = true
+omit = [
+    "*/qutip/solver/sode/_noise.py",
+    "*/test_with_qip*/qutip_qip/*",
+]
+relative_files = true
+
+[tool.coverage.report]
+exclude_also = [
+    "raise NotImplementedError",
+]
+
+[tool.coverage.paths]
+qutip = [
+    "src/qutip/",
+    "*/site-packages/qutip/",        # posix installs
+    "*\\site-packages\\qutip\\",     # windows installs
+]
