@@ -5,7 +5,15 @@ Tests for qutip.symbolic.qsymbolic.
 import pytest
 
 import qutip
-from qutip.symbolic.nodes import adjoint, conjugate, negate, sum, to_node, transpose
+from qutip.symbolic.nodes import (
+    adjoint,
+    conjugate,
+    negate,
+    sum,
+    tensor,
+    to_node,
+    transpose,
+)
 from qutip.symbolic.qsymbolic import Qsymbolic
 
 
@@ -176,7 +184,49 @@ class TestQsymbolic:
         minus_H = 0 - H
         assert H is minus_H
 
+    # TODO: __mul__ (once added)
+    # TODO: __rmul__ (once added)
+
     # TODO: test __matmul__
+
+    @pytest.mark.parametrize(
+        ("left", "right"),
+        [
+            pytest.param(qutip.sigmax(), qutip.sigmay(), id="oper-oper"),
+        ],
+    )
+    def test_tensor(self, left, right):
+        left_node = to_node(left)
+        right_node = to_node(right)
+        H = Qsymbolic(left_node) & right
+        assert H._node == tensor.from_subspaces((left_node, right_node))
+
+    @pytest.mark.parametrize(
+        ("left", "right", "fields"),
+        [
+            pytest.param(5, 1, "[0, 1]", id="constant-constant"),
+            pytest.param(qutip.sigmax(), 2, "[1]", id="oper-constant"),
+            pytest.param(2, qutip.sigmax(), "[0]", id="constant-oper"),
+            pytest.param(qutip.spre(qutip.sigmax()), 3, "[1]", id="super-constant"),
+            pytest.param(3, qutip.spre(qutip.sigmax()), "[0]", id="constant-super"),
+        ],
+    )
+    def test_tensor_with_fields_raises(self, left, right, fields):
+        left_node = to_node(left)
+        with pytest.raises(TypeError) as err:
+            Qsymbolic(left_node) & right
+        assert str(err.value) == (
+            "A SymbolicNode.TENSOR must not have subspaces with field dimensions."
+            f" The following dimensions are fields: {fields}"
+        )
+
+    def test_tensor_with_empty_symbolic_raises(self):
+        with pytest.raises(ValueError) as err:
+            Qsymbolic() & qutip.sigmax()
+        assert str(err.value) == (
+            "An empty Qsymbolic does not support tensor products."
+        )
+
     # TODO: test __truediv__
 
     @pytest.mark.parametrize(
@@ -213,6 +263,8 @@ class TestQsymbolic:
         b = Qsymbolic(to_node(b_value)) if b_value is not None else Qsymbolic()
         result = a == b
         assert result is expected_result
+
+    # TODO: test __pow__ (once added)
 
     @pytest.mark.parametrize(
         ("value",),
