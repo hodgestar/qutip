@@ -16,12 +16,6 @@ if typing.TYPE_CHECKING:
 STYPE = SymbolicType.TENSOR.value
 ARGS_TYPE = SymbolicArgsType.TENSOR
 
-# TODO: Support flattening of tensors of tensors via tensor(a, b) method.
-
-# TODO: Decide what the compatibility requirements should be for tensor
-#       subspaces by looking at, e.g., the relevant parts of qutip's
-#       dimensions support.
-
 
 def from_subspaces(
     subspaces: Iterable[SymbolicNode],
