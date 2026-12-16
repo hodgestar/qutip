@@ -7,7 +7,8 @@ from __future__ import annotations
 import typing
 
 from qutip.core.dimensions import Compound, Dimensions, Field
-from .core import SymbolicType, SymbolicArgsType, SymbolicNode
+
+from .core import SymbolicArgsType, SymbolicNode, SymbolicType
 
 if typing.TYPE_CHECKING:
     from collections.abc import Iterable
@@ -66,3 +67,38 @@ def from_subspaces(
         args=ARGS_TYPE(subspaces),
         metadata=metadata,
     )
+
+
+def product(
+    *subspaces: SymbolicNode,
+    metadata: dict | None = None,
+):
+    """
+    Perform a TENSOR product of subspaces.
+
+    Any subspaces that are already TENSOR nodes are flattened, so
+    that calling `product(a, b)` does not increase the depth of
+    the symbolic tree if either `a` or `b` are already TENSOR
+    nodes.
+
+    Parameters
+    ----------
+    subspaces: SymbolicNode
+       The nodes that make up the tensor product.
+    metadata: dict or None
+       The metadata for the node.
+
+    Note
+    ----
+    There must be at least one subspace so that the dimensions of
+    the product can be determined. The dimensions of the subspaces
+    must be compatible and not contain fields.
+    """
+    flattened = ()
+    for s in subspaces:
+        if s.stype == STYPE:
+            flattened += s.args
+        else:
+            flattened += (s,)
+
+    return from_subspaces(flattened, metadata=metadata)

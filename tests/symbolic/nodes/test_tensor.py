@@ -6,8 +6,13 @@ import pytest
 
 import qutip
 from qutip.core import tensor as tensor_qobj
-from qutip.core.dimensions import Dimensions, Field
+from qutip.core.dimensions import Dimensions
 from qutip.symbolic.nodes import tensor, to_node
+
+# Helpful constants
+
+sx = qutip.sigmax()
+sy = qutip.sigmay()
 
 
 class TestFromSubspaces:
@@ -101,6 +106,63 @@ class TestFromSubspaces:
     def test_tensor_node_with_zero_subspaces(self):
         with pytest.raises(ValueError) as err:
             tensor.from_subspaces([])
+
+        assert (
+            str(err.value)
+            == "A SymbolicNode.TENSOR must contain at least one subspace."
+        )
+
+
+class TestProduct:
+    def test_one_subspace(self):
+        subspace = to_node(sx)
+        node = tensor.product(subspace)
+
+        assert node.stype == "tensor"
+        assert node.dims is subspace.dims
+        assert node.args == (subspace,)
+        assert node.metadata is None
+
+    def test_tensor_with_two_subspaces(self):
+        subspaces = [
+            to_node(sx),
+            to_node(sy),
+        ]
+        node = tensor.product(*subspaces)
+
+        assert node.stype == "tensor"
+        assert node.dims == Dimensions([[2, 2], [2, 2]])
+        assert node.args == tuple(subspaces)
+        assert node.metadata is None
+
+    @pytest.mark.parametrize(
+        ("subspaces", "flattened"),
+        [
+            pytest.param([(sx, sy), sx], [sx, sy, sx], id="flatten-first"),
+            pytest.param([(sx, sy), (sx, sy)], [sx, sy, sx, sy], id="flattend-all"),
+            pytest.param(
+                [(sx, sy, sx), sy, (sx,), sy],
+                [sx, sy, sx, sy, sx, sy],
+                id="flatten-mixed",
+            ),
+        ],
+    )
+    def test_flattening(self, subspaces, flattened):
+        subspace_nodes = tuple(
+            tensor.from_subspaces(tuple(to_node(si) for si in s))
+            if isinstance(s, tuple)
+            else to_node(s)
+            for s in subspaces
+        )
+        node = tensor.product(*subspace_nodes)
+
+        flattened_node = tensor.from_subspaces(to_node(f) for f in flattened)
+
+        assert node == flattened_node
+
+    def test_zero_subspaces(self):
+        with pytest.raises(ValueError) as err:
+            tensor.product()
 
         assert (
             str(err.value)
