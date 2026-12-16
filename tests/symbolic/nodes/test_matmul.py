@@ -28,7 +28,7 @@ class TestFromFactors:
         assert node.args == tuple(factors)
         assert node.metadata is None
 
-    def test_matmul_node_with_two_terms(self):
+    def test_matmul_node_with_two_factors(self):
         factors = [
             to_node(sx),
             to_node(sy),
@@ -51,7 +51,7 @@ class TestFromFactors:
             pytest.param((5, 3, 2), Field(), id="field-field-field"),
             pytest.param((sx, 4), [[2], [2]], id="oper-field"),
             pytest.param((3, sx), [[2], [2]], id="field-oper"),
-            pytest.param((qobj_2x3,), [[2], [3]], id="oper-non-sqyare"),
+            pytest.param((qobj_2x3,), [[2], [3]], id="oper-non-square"),
             pytest.param((qobj_2x3, qobj_3x2), [[2], [2]], id="oper-oper-non-square"),
         ],
     )
@@ -99,9 +99,63 @@ class TestFromFactors:
 
         assert node.args is factors
 
-    def test_matmul_node_with_zero_terms(self):
+    def test_matmul_node_with_zero_factors(self):
         with pytest.raises(ValueError) as err:
             matmul.from_factors([])
+
+        assert (
+            str(err.value) == "A SymbolicNode.MATMUL must contain at least one factor."
+        )
+
+
+class TestProduct:
+    def test_one_factor(self):
+        factor = to_node(sx)
+        node = matmul.product(factor)
+
+        assert node.stype == "matmul"
+        assert node.dims is factor.dims
+        assert node.args == (factor,)
+        assert node.metadata is None
+
+    def test_product_with_two_factors(self):
+        factors = [
+            to_node(sx),
+            to_node(sy),
+        ]
+        node = matmul.product(*factors)
+
+        assert node.stype == "matmul"
+        assert node.dims == Dimensions(factors[0].dims.from_, factors[-1].dims.to_)
+        assert node.args == tuple(factors)
+        assert node.metadata is None
+
+    @pytest.mark.parametrize(
+        ("factors", "flattened"),
+        [
+            pytest.param([(sx, sy), 5], [sx, sy, 5], id="flatten-first"),
+            pytest.param([(sx, sy), (sx, sy)], [sx, sy, sx, sy], id="flattend-all"),
+            pytest.param(
+                [(sx, sy, sx), 5, (sx,), 6], [sx, sy, sx, 5, sx, 6], id="flatten-mixed"
+            ),
+        ],
+    )
+    def test_flattening(self, factors, flattened):
+        factor_nodes = tuple(
+            matmul.from_factors(tuple(to_node(fi) for fi in f))
+            if isinstance(f, tuple)
+            else to_node(f)
+            for f in factors
+        )
+        node = matmul.product(*factor_nodes)
+
+        flattened_node = matmul.from_factors(to_node(f) for f in flattened)
+
+        assert node == flattened_node
+
+    def test_zero_factors(self):
+        with pytest.raises(ValueError) as err:
+            matmul.product()
 
         assert (
             str(err.value) == "A SymbolicNode.MATMUL must contain at least one factor."
