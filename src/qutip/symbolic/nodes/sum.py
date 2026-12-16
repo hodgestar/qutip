@@ -47,7 +47,7 @@ def from_terms(
     if not terms:
         raise ValueError("A SymbolicNode.SUM must contain at least one term.")
     non_field_dimensions = {
-        dims for node in terms if type(dims := node.dims) is not Field
+        dims: None for node in terms if type(dims := node.dims) is not Field
     }
     if not non_field_dimensions:
         dims = Field()
