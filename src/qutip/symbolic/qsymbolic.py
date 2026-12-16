@@ -60,7 +60,7 @@ class Qsymbolic:
         other_node = to_node(other)
         if self._node is None:
             return Qsymbolic(other_node)
-        return Qsymbolic(sum.from_terms((self._node, other_node)))
+        return Qsymbolic(sum.sum(self._node, other_node))
 
     def __radd__(self, other: Qobj | Qsymbolic | complex) -> Qsymbolic:
         if other == 0:
@@ -68,7 +68,7 @@ class Qsymbolic:
         other_node = to_node(other)
         if self._node is None:
             return Qsymbolic(other_node)
-        return Qsymbolic(sum.from_terms((other_node, self._node)))
+        return Qsymbolic(sum.sum(other_node, self._node))
 
     def __sub__(self, other: Qobj | Qsymbolic | complex) -> Qsymbolic:
         if other == 0:
@@ -76,7 +76,7 @@ class Qsymbolic:
         other_node = to_node(other)
         if self._node is None:
             return Qsymbolic(negate.negate(other_node))
-        return Qsymbolic(sum.from_terms((self._node, negate.negate(other_node))))
+        return Qsymbolic(sum.sum(self._node, negate.negate(other_node)))
 
     def __rsub__(self, other: Qobj | Qsymbolic | complex) -> Qsymbolic:
         if other == 0:
@@ -86,23 +86,22 @@ class Qsymbolic:
         other_node = to_node(other)
         if self._node is None:
             return Qsymbolic(other_node)
-        return Qsymbolic(sum.from_terms((other_node, negate.negate(self._node))))
+        return Qsymbolic(sum.sum(other_node, negate.negate(self._node)))
 
     # TODO: __mul__
     # TODO: __rmul__
 
-    def __matmul__(self, other: Qobj | Qsymbolic) -> Qsymbolic:
-        # TODO: Support scalars
+    def __matmul__(self, other: Qobj | Qsymbolic | complex) -> Qsymbolic:
         if self._node is None:
             raise ValueError("An empty Qsymbolic does not support multiplication.")
         other_node = to_node(other)
-        return Qsymbolic(matmul.from_factors((self._node, other_node)))
+        return Qsymbolic(matmul.product(self._node, other_node))
 
     def __and__(self, other: Qobj | Qsymbolic) -> Qsymbolic:
         if self._node is None:
             raise ValueError("An empty Qsymbolic does not support tensor products.")
         other_node = to_node(other)
-        return Qsymbolic(tensor.from_subspaces((self._node, other_node)))
+        return Qsymbolic(tensor.product(self._node, other_node))
 
     def __truediv__(self, other: complex) -> Qsymbolic:
         if other == 0:

@@ -8,6 +8,7 @@ import qutip
 from qutip.symbolic.nodes import (
     adjoint,
     conjugate,
+    matmul,
     negate,
     sum,
     tensor,
@@ -15,6 +16,13 @@ from qutip.symbolic.nodes import (
     transpose,
 )
 from qutip.symbolic.qsymbolic import Qsymbolic
+
+# Helpful constants
+
+qobj_2x3 = qutip.Qobj([[1, 2, 3], [4, 5, 6]])
+qobj_3x2 = qutip.Qobj([[1, 2], [3, 4], [5, 6]])
+sx = qutip.sigmax()
+sy = qutip.sigmay()
 
 
 class TestQsymbolic:
@@ -187,7 +195,29 @@ class TestQsymbolic:
     # TODO: __mul__ (once added)
     # TODO: __rmul__ (once added)
 
-    # TODO: test __matmul__
+    @pytest.mark.parametrize(
+        ("values"),
+        [
+            pytest.param((sx, sy), id="oper-oper"),
+            pytest.param((sx, sy, sx), id="oper-oper-oper"),
+            pytest.param((5, 3), id="field-field"),
+            pytest.param((5, 3, 2), id="field-field-field"),
+            pytest.param((sx, 4), id="oper-field"),
+            pytest.param((3, sx), id="field-oper"),
+            pytest.param((qobj_2x3, qobj_3x2), id="oper-oper-non-square"),
+        ],
+    )
+    def test_matmul(self, values):
+        nodes = [to_node(v) for v in values]
+        H = Qsymbolic(nodes[0])
+        for v in values[1:]:
+            H = H @ v
+        assert H._node == matmul.from_factors(nodes)
+
+    def test_matmul_with_empty_symbolic_raises(self):
+        with pytest.raises(ValueError) as err:
+            Qsymbolic() @ sx
+        assert str(err.value) == "An empty Qsymbolic does not support multiplication."
 
     @pytest.mark.parametrize(
         ("left", "right"),
