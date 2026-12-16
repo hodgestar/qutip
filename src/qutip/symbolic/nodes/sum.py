@@ -16,8 +16,6 @@ if typing.TYPE_CHECKING:
 STYPE = SymbolicType.SUM.value
 ARGS_TYPE = SymbolicArgsType.SUM
 
-# TODO: Support flattening of sums of sums via add(a, b) method.
-
 
 def from_terms(
     terms: Iterable[SymbolicNode],
@@ -67,3 +65,43 @@ def from_terms(
         args=ARGS_TYPE(terms),
         metadata=metadata,
     )
+
+
+def sum(
+    *terms: SymbolicNode,
+    metadata: dict | None = None,
+):
+    """
+    Perform a SUM of terms.
+
+    Any terms that are already SUM nodes are flattened, so
+    that calling `sum(a, b)` does not increase the depth of
+    the symbolic tree if either `a` or `b` are already SUM
+    nodes.
+
+    Parameters
+    ----------
+    terms: SymbolicNode
+       The nodes that make up the sum.
+    metadata: dict or None
+       The metadata for the node.
+
+    Note
+    ----
+    There must be at least one term so that the dimensions of
+    the sum can be determined. The dimensions of the terms must
+    be compatible.
+
+    Dimensions are compatible if they are the same or the dimension
+    is `Field`. `Field` dimensions are treated as a scalar times
+    the identify of the appropriate size. If all terms have dimension
+    `Field` the dimension of the sum is `Field`.
+    """
+    flattened = ()
+    for t in terms:
+        if t.stype == STYPE:
+            flattened += t.args
+        else:
+            flattened += (t,)
+
+    return from_terms(flattened, metadata=metadata)

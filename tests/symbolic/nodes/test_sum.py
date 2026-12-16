@@ -6,7 +6,12 @@ import pytest
 
 import qutip
 from qutip.core.dimensions import Dimensions, Field
-from qutip.symbolic.nodes import to_node, sum
+from qutip.symbolic.nodes import sum, to_node
+
+# Helpful constants
+
+sx = qutip.sigmax()
+sy = qutip.sigmay()
 
 
 class TestFromTerms:
@@ -90,5 +95,57 @@ class TestFromTerms:
     def test_sum_node_with_zero_terms(self):
         with pytest.raises(ValueError) as err:
             sum.from_terms([])
+
+        assert str(err.value) == "A SymbolicNode.SUM must contain at least one term."
+
+
+class TestSum:
+    def test_one_term(self):
+        term = to_node(sx)
+        node = sum.sum(term)
+
+        assert node.stype == "sum"
+        assert node.dims is term.dims
+        assert node.args == (term,)
+        assert node.metadata is None
+
+    def test_sum_with_two_terms(self):
+        terms = [
+            to_node(sx),
+            to_node(sy),
+        ]
+        node = sum.sum(*terms)
+
+        assert node.stype == "sum"
+        assert node.dims == terms[0].dims
+        assert node.args == tuple(terms)
+        assert node.metadata is None
+
+    @pytest.mark.parametrize(
+        ("terms", "flattened"),
+        [
+            pytest.param([(sx, sy), 5], [sx, sy, 5], id="flatten-first"),
+            pytest.param([(sx, sy), (sx, sy)], [sx, sy, sx, sy], id="flattend-all"),
+            pytest.param(
+                [(sx, sy, sx), 5, (sx,), 6], [sx, sy, sx, 5, sx, 6], id="flatten-mixed"
+            ),
+        ],
+    )
+    def test_flattening(self, terms, flattened):
+        term_nodes = tuple(
+            sum.from_terms(tuple(to_node(ti) for ti in t))
+            if isinstance(t, tuple)
+            else to_node(t)
+            for t in terms
+        )
+        node = sum.sum(*term_nodes)
+
+        flattened_node = sum.from_terms(to_node(t) for t in flattened)
+
+        assert node == flattened_node
+
+    def test_zero_terms(self):
+        with pytest.raises(ValueError) as err:
+            sum.sum()
 
         assert str(err.value) == "A SymbolicNode.SUM must contain at least one term."
