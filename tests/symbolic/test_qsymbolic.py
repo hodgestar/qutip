@@ -192,8 +192,61 @@ class TestQsymbolic:
         minus_H = 0 - H
         assert H is minus_H
 
-    # TODO: __mul__ (once added)
-    # TODO: __rmul__ (once added)
+    @pytest.mark.parametrize(
+        ("values"),
+        [
+            pytest.param((5, 3), id="field-field"),
+            pytest.param((5, 3, 2), id="field-field-field"),
+            pytest.param((sx, 4), id="oper-field"),
+            pytest.param((3, sx), id="field-oper"),
+        ],
+    )
+    def test_mul(self, values):
+        nodes = [to_node(v) for v in values]
+        H = Qsymbolic(nodes[0])
+        for v in values[1:]:
+            H = H * v
+        assert H._node == matmul.from_factors(nodes)
+
+    def test_mul_with_empty_symbolic_raises(self):
+        with pytest.raises(ValueError) as err:
+            Qsymbolic() * 5
+        assert str(err.value) == "An empty Qsymbolic does not support multiplication."
+
+    def test_mul_with_non_fields_raises(self):
+        with pytest.raises(TypeError) as err:
+            Qsymbolic(to_node(sy)) * sx
+        assert str(err.value) == (
+            "Qsymbolic __mul__ (*) requires at least one of the operands to be a scalar."
+        )
+
+    @pytest.mark.parametrize(
+        ("values"),
+        [
+            pytest.param((5, 3), id="field-field"),
+            pytest.param((5, 3, 2), id="field-field-field"),
+            pytest.param((sx, 4), id="oper-field"),
+            pytest.param((3, sx), id="field-oper"),
+        ],
+    )
+    def test_rmul(self, values):
+        nodes = [to_node(v) for v in values]
+        H = Qsymbolic(nodes[-1])
+        for v in reversed(values[:-1]):
+            H = v * H
+        assert H._node == matmul.from_factors(nodes)
+
+    def test_rmul_with_empty_symbolic_raises(self):
+        with pytest.raises(ValueError) as err:
+            5 * Qsymbolic()
+        assert str(err.value) == "An empty Qsymbolic does not support multiplication."
+
+    def test_rmul_with_non_fields_raises(self):
+        with pytest.raises(TypeError) as err:
+            sx * Qsymbolic(to_node(sy))
+        assert str(err.value) == (
+            "Qsymbolic __rmul__ (*) requires at least one of the operands to be a scalar."
+        )
 
     @pytest.mark.parametrize(
         ("values"),
@@ -217,6 +270,30 @@ class TestQsymbolic:
     def test_matmul_with_empty_symbolic_raises(self):
         with pytest.raises(ValueError) as err:
             Qsymbolic() @ sx
+        assert str(err.value) == "An empty Qsymbolic does not support multiplication."
+
+    @pytest.mark.parametrize(
+        ("values"),
+        [
+            pytest.param((sx, sy), id="oper-oper"),
+            pytest.param((sx, sy, sx), id="oper-oper-oper"),
+            pytest.param((5, 3), id="field-field"),
+            pytest.param((5, 3, 2), id="field-field-field"),
+            pytest.param((sx, 4), id="oper-field"),
+            pytest.param((3, sx), id="field-oper"),
+            pytest.param((qobj_2x3, qobj_3x2), id="oper-oper-non-square"),
+        ],
+    )
+    def test_rmatmul(self, values):
+        nodes = [to_node(v) for v in values]
+        H = Qsymbolic(nodes[-1])
+        for v in reversed(values[:-1]):
+            H = v @ H
+        assert H._node == matmul.from_factors(nodes)
+
+    def test_rmatmul_with_empty_symbolic_raises(self):
+        with pytest.raises(ValueError) as err:
+            sx @ Qsymbolic()
         assert str(err.value) == "An empty Qsymbolic does not support multiplication."
 
     @pytest.mark.parametrize(
@@ -257,7 +334,39 @@ class TestQsymbolic:
             "An empty Qsymbolic does not support tensor products."
         )
 
-    # TODO: test __truediv__
+    @pytest.mark.parametrize(
+        ("values"),
+        [
+            pytest.param((5, 3), id="field-field"),
+            pytest.param((5, 3, 2), id="field-field-field"),
+            pytest.param((sx, 4), id="oper-field"),
+        ],
+    )
+    def test_truediv(self, values):
+        left_node = to_node(values[0])
+        H = Qsymbolic(left_node)
+        for v in values[1:]:
+            H = H / v
+        assert H._node == matmul.from_factors(
+            (left_node,) + tuple(to_node(1 / v) for v in values[1:])
+        )
+
+    def test_truediv_by_zero_raises(self):
+        with pytest.raises(ZeroDivisionError) as err:
+            Qsymbolic(to_node(sy)) / 0
+        assert str(err.value) == "division by zero"
+
+    def test_truediv_with_empty_symbolic_raises(self):
+        with pytest.raises(ValueError) as err:
+            Qsymbolic() / 5
+        assert str(err.value) == "An empty Qsymbolic does not support multiplication."
+
+    def test_truediv_with_non_field_raises(self):
+        with pytest.raises(TypeError) as err:
+            Qsymbolic(to_node(sy)) / sx
+        assert str(err.value) == (
+            "unsupported operand type(s) for /: 'Qsymbolic' and 'Qobj'"
+        )
 
     @pytest.mark.parametrize(
         ("value",),
@@ -294,7 +403,48 @@ class TestQsymbolic:
         result = a == b
         assert result is expected_result
 
-    # TODO: test __pow__ (once added)
+    @pytest.mark.parametrize(
+        ("op", "n"),
+        [
+            pytest.param(sx, 1, id="oper-one"),
+            pytest.param(sx, 2, id="oper-two"),
+            pytest.param(sx, 3, id="oper-three"),
+        ],
+    )
+    @pytest.mark.xfail(raises=TypeError, strict=True, reason="not yet implemented")
+    def test_pow(self, op, n):
+        H = Qsymbolic(to_node(op))
+        H**n
+
+    def test_pow_with_empty_symbolic_raises(self):
+        with pytest.raises(ValueError) as err:
+            Qsymbolic() ** 2
+        assert (
+            str(err.value) == "An empty Qsymbolic does not support raising to a power."
+        )
+
+    @pytest.mark.parametrize(
+        ("op", "n", "m"),
+        [
+            pytest.param(sx, 0.5, None, id="oper-fraction"),
+            pytest.param(sx, -1, None, id="oper-negative-int"),
+            pytest.param(sx, 2, 3, id="oper-m-not-none"),
+            pytest.param(qobj_3x2, 2, None, id="non-square-oper"),
+        ],
+    )
+    def test_pow_only_supports_non_negative_integer_n(self, op, n, m):
+        H = Qsymbolic(to_node(op))
+        with pytest.raises(TypeError) as err:
+            pow(H, n, m)
+
+        if m is None:
+            err_msg = f"'Qsymbolic' and {type(n).__name__!r}"
+        else:
+            err_msg = f"'Qsymbolic', {type(n).__name__!r}, {type(m).__name__!r}"
+
+        assert (
+            str(err.value) == f"unsupported operand type(s) for ** or pow(): {err_msg}"
+        )
 
     @pytest.mark.parametrize(
         ("value",),
